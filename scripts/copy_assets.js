@@ -1,8 +1,18 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const src = path.join(__dirname, '..', 'nodes', 'AgentMarket', 'agentmarket.temporary.svg');
-const destDir = path.join(__dirname, '..', 'dist', 'nodes', 'AgentMarket');
-fs.mkdirSync(destDir, { recursive: true });
-fs.copyFileSync(src, path.join(destDir, 'agentmarket.temporary.svg'));
-console.log('copied temporary icon to dist');
+
+const root = path.join(__dirname, '..');
+const copies = [
+	['nodes/AgentMarket/agentmarket.temporary.svg', 'dist/nodes/AgentMarket/agentmarket.temporary.svg'],
+	['nodes/AgentMarket/agentmarket.temporary.dark.svg', 'dist/nodes/AgentMarket/agentmarket.temporary.dark.svg'],
+	['credentials/agentmarket.temporary.svg', 'dist/credentials/agentmarket.temporary.svg'],
+	['credentials/agentmarket.temporary.dark.svg', 'dist/credentials/agentmarket.temporary.dark.svg'],
+];
+
+for (const [from, to] of copies) {
+	const dest = path.join(root, to);
+	fs.mkdirSync(path.dirname(dest), { recursive: true });
+	fs.copyFileSync(path.join(root, from), dest);
+}
+console.log('copied icons to dist');

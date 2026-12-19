@@ -1,8 +1,12 @@
-# Buying prepaid credits
+# Commercial access
 
-1. Portal → Credits.  
-2. Choose a pack and complete checkout.  
-3. **Stripe LIVE is currently OFF** — live card charges require Owner GO. TEST paths may apply in controlled environments.  
-4. After balance is available, create an API key and use it in n8n.
+AgentMarket Direct prepaid checkout is not publicly available. Stripe LIVE remains off.
 
-Each successful AgentMarket node item execution debits the Direct EUR listino for that SKU. Retries reuse Idempotency-Key.
+Current public commercial paths:
+
+- x402 USDC on Base, using the LIVE catalog at https://relayrace.info/agentmarket/.well-known/x402
+- RapidAPI Hub listing https://rapidapi.com/FabioBersani/api/agentmarket1
+
+The n8n node recommends a RapidAPI Hub key. Each executed item sends one commercial request and an `Idempotency-Key`.
+
+Do not treat older Direct EUR figures as current prices.

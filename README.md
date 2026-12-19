@@ -7,7 +7,7 @@ n8n community node for [AgentMarket](https://relayrace.info/agentmarket). It exp
 | Package | `@agentmarket-ai/n8n-nodes-agentmarket` |
 | License | MIT |
 | Recommended auth | RapidAPI Hub key for [agentmarket1](https://rapidapi.com/FabioBersani/api/agentmarket1) |
-| Deferred auth | AgentMarket Direct `am_` prepaid |
+| Direct auth | AgentMarket Direct `am_` is not publicly available |
 | Operations | 24 |
 | Runtime dependencies | none |
 
@@ -28,14 +28,17 @@ npm install @agentmarket-ai/n8n-nodes-agentmarket
 1. Subscribe on RapidAPI: https://rapidapi.com/FabioBersani/api/agentmarket1
 2. Copy your personal `X-RapidAPI-Key`.
 3. In n8n, create an **AgentMarket API** credential.
-4. Set Auth Mode to **RapidAPI Hub (recommended)**.
+4. Set Auth Mode to **RapidAPI Hub (Recommended)**.
 5. Paste the RapidAPI key.
 
-The credential test calls free `GET /healthz` on `https://relayrace.info/agentmarket`. It does not make a commercial debit.
+The credential test calls a free endpoint and requires the key to be accepted:
+
+- RapidAPI: `GET https://agentmarket1.p.rapidapi.com/healthz`
+- Direct: `GET https://relayrace.info/agentmarket/v1/direct/whoami`
+
+A missing or invalid key fails the test. The public origin `GET /healthz` is not used, because it succeeds without a key. The test does not call a paid SKU.
 
 Do not paste a RapidAPI proxy secret, admin token, wallet private key, or another merchant's credential.
-
-Direct `am_` authentication remains in the credential form and is deferred while Direct prepaid is not the public commercial path.
 
 See [docs/AUTHENTICATION.md](docs/AUTHENTICATION.md).
 
@@ -43,13 +46,19 @@ See [docs/AUTHENTICATION.md](docs/AUTHENTICATION.md).
 
 The node covers data validation, catalog audit, site monitor, document extraction, news archive operations, crypto reads, payment inspection, weather, and geo distance. The operation list is in `catalog.json`.
 
-Each input item produces one commercial call. Direct mode sends an `Idempotency-Key`.
+Each input item produces one commercial call. Requests send an `Idempotency-Key`.
+
+NC01 accepts `since_ts` or `since`. If both are sent, they must match.
+
+D01 accepts `document_b64` or `content_b64`. If both are sent, they must match.
 
 ## Billing
 
+LIVE catalog prices are the x402 USDC amounts published at https://relayrace.info/agentmarket/.well-known/x402. This package records those LIVE amounts as catalog reference only.
+
 - RapidAPI bills the subscriber under the Hub plan.
-- Direct prepaid is deferred.
-- This package does not publish AgentMarket list prices as a checkout.
+- Direct prepaid is not publicly available.
+- This package does not publish a checkout.
 
 ## Support
 

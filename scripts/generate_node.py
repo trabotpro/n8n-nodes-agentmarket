@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Generate AgentMarket.node.ts from catalog.json (Zapier-aligned Direct SKUs)."""
+"""Generate AgentMarket.node.ts from catalog.json using LIVE commercial metadata."""
 from __future__ import annotations
 
 import json
+import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -35,15 +36,56 @@ RESOURCE_MAP = {
     "G01": ("geo", "Geo"),
 }
 
+# n8n treats a parameter name containing "token" as a secret and requires password masking.
+# The public ticker is not a secret. The API field stays token.
+PARAM_NAME = {
+    "token": "asset_symbol",
+}
+
 
 def ts_escape(s: str) -> str:
     return json.dumps(s, ensure_ascii=True)
 
 
-def field_prop(sku_id: str, resource: str, f: dict, required: bool) -> str:
+def n8n_cases(values: list[str]) -> dict[str, dict[str, str]]:
+    unique = sorted(set(values))
+    script = (
+        "const {sentenceCase}=require('sentence-case');"
+        "const {titleCase}=require('title-case');"
+        "const input=JSON.parse(require('fs').readFileSync(0,'utf8'));"
+        "const out={};"
+        "for (const value of input) out[value]={sentence:sentenceCase(value), title:titleCase(value)};"
+        "process.stdout.write(JSON.stringify(out));"
+    )
+    completed = subprocess.run(
+        ["node", "-e", script],
+        input=json.dumps(unique),
+        text=True,
+        capture_output=True,
+        cwd=ROOT,
+        check=True,
+    )
+    return json.loads(completed.stdout)
+
+
+def lint_description(text: str) -> str:
+    cleaned = " ".join(str(text).split())
+    eg_less = cleaned.replace("e.g.", "")
+    parts = eg_less.split(". ")
+    if len(parts) == 1:
+        return cleaned[:-1] if cleaned.endswith(".") else cleaned
+    if cleaned.endswith(".") or cleaned.endswith("</code>"):
+        return cleaned
+    return cleaned + "."
+
+
+def field_prop(sku_id: str, resource: str, f: dict, required: bool, cases: dict) -> str:
     key = f["key"]
-    label = f.get("label") or key
+    param = PARAM_NAME.get(key, key)
+    raw_label = f.get("label") or key
+    label = cases[raw_label]["title"]
     ftype = f.get("type") or "string"
+    is_limit = key == "limit"
     n8n_type = {
         "text": "string",
         "string": "string",
@@ -52,50 +94,78 @@ def field_prop(sku_id: str, resource: str, f: dict, required: bool) -> str:
         "boolean": "boolean",
         "password": "string",
     }.get(ftype, "string")
+    if is_limit:
+        n8n_type = "number"
     type_options = ""
     if ftype == "text":
         type_options = "\n\t\t\ttypeOptions: { rows: 4 },"
-    default = f.get("default", "" if n8n_type == "string" else 0)
+    elif is_limit:
+        type_options = "\n\t\t\ttypeOptions: { minValue: 1 },"
+    default = 50 if is_limit else f.get("default", "" if n8n_type == "string" else 0)
     if n8n_type == "string":
         default_js = json.dumps("" if default == "" else str(default))
     elif n8n_type == "number":
         try:
-            default_js = str(float(default)) if default != "" else "0"
+            default_js = str(int(default)) if float(default) == int(float(default)) else str(float(default))
         except (TypeError, ValueError):
             default_js = "0"
     else:
         default_js = "false"
     help_text = f.get("helpText")
+    if is_limit:
+        help_text = "Max number of results to return"
+    if help_text and not is_limit:
+        help_text = lint_description(str(help_text))
     desc = f"\n\t\t\tdescription: {ts_escape(help_text)}," if help_text else ""
+    required_line = "\n\t\t\trequired: true," if required else ""
     choices = f.get("choices")
     if choices:
         opts = ",\n\t\t\t\t".join(
-            f"{{ name: {ts_escape(c)}, value: {ts_escape(c)} }}" for c in choices
+            f"{{ name: {ts_escape(cases[str(c)]['title'])}, value: {ts_escape(c)} }}" for c in choices
         )
         d0 = str(default) if default not in ("", None) else choices[0]
         return f"""\t\t{{
 \t\t\tdisplayName: {ts_escape(label)},
-\t\t\tname: {ts_escape(key)},
+\t\t\tname: {ts_escape(param)},
 \t\t\ttype: 'options',
 \t\t\toptions: [
 \t\t\t\t{opts}
 \t\t\t],
-\t\t\tdefault: {ts_escape(d0)},
-\t\t\trequired: {str(required).lower()},{desc}
+\t\t\tdefault: {ts_escape(d0)},{required_line}{desc}
 \t\t\tdisplayOptions: {{ show: {{ resource: ['{resource}'], operation: ['{sku_id}'] }} }},
 \t\t}},"""
 
     return f"""\t\t{{
 \t\t\tdisplayName: {ts_escape(label)},
-\t\t\tname: {ts_escape(key)},
+\t\t\tname: {ts_escape(param)},
 \t\t\ttype: '{n8n_type}',{type_options}
-\t\t\tdefault: {default_js},
-\t\t\trequired: {str(required).lower()},{desc}
+\t\t\tdefault: {default_js},{required_line}{desc}
 \t\t\tdisplayOptions: {{ show: {{ resource: ['{resource}'], operation: ['{sku_id}'] }} }},
 \t\t}},"""
 
 
+def commercial_description(sku: dict) -> str:
+    price = sku["live_usdc"]
+    base = str(sku["description"]).rstrip(".")
+    return lint_description(
+        f"{base}. LIVE catalog reference: {price} USDC via x402. "
+        "RapidAPI calls are billed by the Hub plan. Direct prepaid is not publicly available"
+    )
+
+
+def collect_case_inputs() -> list[str]:
+    values: list[str] = []
+    for sku in CATALOG["skus"]:
+        values.append(sku["label"])
+        for field in (sku.get("required") or []) + (sku.get("optional") or []):
+            values.append(field.get("label") or field["key"])
+            for choice in field.get("choices") or []:
+                values.append(str(choice))
+    return values
+
+
 def main() -> None:
+    cases = n8n_cases(collect_case_inputs())
     resources = []
     seen = set()
     for sku in CATALOG["skus"]:
@@ -103,6 +173,7 @@ def main() -> None:
         if rid not in seen:
             seen.add(rid)
             resources.append((rid, rlabel))
+    resources.sort(key=lambda item: item[1].lower())
 
     resource_options = ",\n\t\t\t\t".join(
         f"{{ name: {ts_escape(lab)}, value: {ts_escape(rid)} }}" for rid, lab in resources
@@ -112,20 +183,33 @@ def main() -> None:
     for sku in CATALOG["skus"]:
         rid, _ = RESOURCE_MAP[sku["id"]]
         by_res.setdefault(rid, []).append(sku)
+    for rid in by_res:
+        by_res[rid].sort(key=lambda sku: cases[sku["label"]]["title"].lower())
 
     op_props = []
-    for rid, skus in by_res.items():
+    for rid, _label in resources:
+        skus = by_res[rid]
         opts = []
         for sku in skus:
-            price = sku.get("direct_eur", "?")
             opts.append(
                 f"""\t\t\t\t{{
-\t\t\t\t\tname: {ts_escape(sku['label'])},
+\t\t\t\t\tname: {ts_escape(cases[sku['label']]['title'])},
 \t\t\t\t\tvalue: '{sku["id"]}',
-\t\t\t\t\tdescription: {ts_escape(sku['description'] + f' Direct prepaid ~€{price}/success.')},
-\t\t\t\t\taction: {ts_escape(sku['label'])},
+\t\t\t\t\tdescription: {ts_escape(commercial_description(sku))},
+\t\t\t\t\taction: {ts_escape(cases[sku['label']]['sentence'])},
 \t\t\t\t}}"""
             )
+        preferred = {
+            "data": "A04",
+            "commerce": "B01",
+            "documents": "D01",
+            "news": "NL01",
+            "crypto": "C01",
+            "payments": "P01",
+            "weather": "W01",
+            "geo": "G01",
+        }
+        default_op = preferred.get(rid, skus[0]["id"])
         op_props.append(
             f"""\t\t{{
 \t\t\tdisplayName: 'Operation',
@@ -134,9 +218,9 @@ def main() -> None:
 \t\t\tnoDataExpression: true,
 \t\t\tdisplayOptions: {{ show: {{ resource: ['{rid}'] }} }},
 \t\t\toptions: [
-{','.join(opts)}
+{(',' + chr(10)).join(opts)}
 \t\t\t],
-\t\t\tdefault: '{skus[0]["id"]}',
+\t\t\tdefault: '{default_op}',
 \t\t}},"""
         )
 
@@ -145,16 +229,15 @@ def main() -> None:
     for sku in CATALOG["skus"]:
         rid, _ = RESOURCE_MAP[sku["id"]]
         sid = sku["id"]
-        price = sku.get("direct_eur", "?")
-        keys = [f["key"] for f in (sku.get("required") or []) + (sku.get("optional") or [])]
+        keys = [PARAM_NAME.get(f["key"], f["key"]) for f in (sku.get("required") or []) + (sku.get("optional") or [])]
         keys_js = json.dumps(keys)
         ops_map_entries.append(
-            f"\t{sid}: {{ id: '{sid}', path: {ts_escape(sku['path'])}, method: 'POST', direct_eur: {ts_escape(str(price))}, label: {ts_escape(sku['label'])}, fields: {keys_js} as string[] }},"
+            f"\t{sid}: {{ id: '{sid}', path: {ts_escape(sku['path'])}, method: 'POST', live_usdc: {ts_escape(str(sku['live_usdc']))}, label: {ts_escape(sku['label'])}, fields: {keys_js} as string[] }},"
         )
         for f in sku.get("required") or []:
-            field_blocks.append(field_prop(sid, rid, f, True))
+            field_blocks.append(field_prop(sid, rid, f, True, cases))
         for f in sku.get("optional") or []:
-            field_blocks.append(field_prop(sid, rid, f, False))
+            field_blocks.append(field_prop(sid, rid, f, False, cases))
 
     content = f"""import type {{
 \tIDataObject,
@@ -163,7 +246,7 @@ def main() -> None:
 \tINodeType,
 \tINodeTypeDescription,
 }} from 'n8n-workflow';
-import {{ NodeOperationError }} from 'n8n-workflow';
+import {{ NodeConnectionTypes, NodeOperationError }} from 'n8n-workflow';
 import {{ agentMarketApiRequest, cleanBody, type SkuSpec }} from './GenericFunctions';
 
 type SkuDef = SkuSpec & {{ fields: string[] }};
@@ -173,24 +256,24 @@ const SKUS: Record<string, SkuDef> = {{
 }};
 
 /**
- * AgentMarket commercial Community Node (local package — NOT npm published).
- * Auth: Direct prepaid am_ API key. Host fixed to official production URL.
- * Billing: one Direct debit per input item per execution (Idempotency-Key).
- * No dynamic dropdowns that call paid AgentMarket endpoints.
+ * AgentMarket commercial Community Node.
+ * Auth: RapidAPI Hub key recommended. Direct am_ is not publicly available.
+ * Hosts are fixed. No dynamic dropdowns that call paid AgentMarket endpoints.
  */
 export class AgentMarket implements INodeType {{
 \tdescription: INodeTypeDescription = {{
 \t\tdisplayName: 'AgentMarket',
 \t\tname: 'agentMarket',
-\t\ticon: 'file:agentmarket.temporary.svg',
+\t\ticon: {{ light: 'file:agentmarket.temporary.svg', dark: 'file:agentmarket.temporary.dark.svg' }},
 \t\tgroup: ['transform'],
 \t\tversion: 1,
 \t\tsubtitle: '={{{{ $parameter[\"operation\"] + \" · \" + $parameter[\"resource\"] }}}}',
 \t\tdescription:
-\t\t\t'Call AgentMarket commercial APIs with Direct prepaid credits (no crypto wallet required). Local community package — not published.',
+\t\t\t'Call AgentMarket commercial APIs. Recommended auth is a RapidAPI Hub key. Direct prepaid is not publicly available.',
 \t\tdefaults: {{ name: 'AgentMarket' }},
-\t\tinputs: ['main'],
-\t\toutputs: ['main'],
+\t\tusableAsTool: true,
+\t\tinputs: [NodeConnectionTypes.Main],
+\t\toutputs: [NodeConnectionTypes.Main],
 \t\tcredentials: [{{ name: 'agentMarketApi', required: true }}],
 \t\tproperties: [
 \t\t\t{{
@@ -227,7 +310,7 @@ export class AgentMarket implements INodeType {{
 \t\t\t\t\traw[field] = this.getNodeParameter(field, i);
 \t\t\t\t}}
 
-\t\t\t\tconst body = cleanBody(raw);
+\t\t\t\tconst body = cleanBody(raw, this.getNode(), i);
 \t\t\t\tconst response = await agentMarketApiRequest.call(this, sku, body, i);
 \t\t\t\treturnData.push({{
 \t\t\t\t\tjson: {{
@@ -235,9 +318,9 @@ export class AgentMarket implements INodeType {{
 \t\t\t\t\t\t_agentmarket: {{
 \t\t\t\t\t\t\tsku: sku.id,
 \t\t\t\t\t\t\tpath: sku.path,
-\t\t\t\t\t\t\tdirect_eur_listino: sku.direct_eur,
+\t\t\t\t\t\t\tlive_usdc: sku.live_usdc,
 \t\t\t\t\t\t\tbilling_note:
-\t\t\t\t\t\t\t\t'One Direct prepaid debit per input item on successful call; Idempotency-Key prevents double charge on retry.',
+\t\t\t\t\t\t\t\t'RapidAPI bills the subscriber on the Hub plan. Direct prepaid is not publicly available. Idempotency-Key prevents a double charge on retry.',
 \t\t\t\t\t\t}},
 \t\t\t\t\t}},
 \t\t\t\t\tpairedItem: {{ item: i }},
@@ -250,7 +333,8 @@ export class AgentMarket implements INodeType {{
 \t\t\t\t\t}});
 \t\t\t\t\tcontinue;
 \t\t\t\t}}
-\t\t\t\tthrow error;
+\t\t\t\tconst message = error instanceof Error ? error.message : String(error);
+\t\t\t\tthrow new NodeOperationError(this.getNode(), message, {{ itemIndex: i }});
 \t\t\t}}
 \t\t}}
 
@@ -258,7 +342,6 @@ export class AgentMarket implements INodeType {{
 \t}}
 }}
 """
-
     out = ROOT / "nodes" / "AgentMarket" / "AgentMarket.node.ts"
     out.write_text(content, encoding="utf-8", newline="\n")
     print(f"wrote {out} skus={len(CATALOG['skus'])} resources={len(resources)}")

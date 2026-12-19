@@ -31,6 +31,21 @@ if (pkg.private === true) errors.push('private:true blocks npm publish');
 const nodeSrc = path.join(root, 'nodes/AgentMarket/AgentMarket.node.ts');
 const text = fs.readFileSync(nodeSrc, 'utf8');
 if (!text.includes("name: 'agentMarket'")) errors.push('node name missing');
+if (text.includes('direct_eur') || text.includes('Direct prepaid ~')) {
+  errors.push('generated node still presents obsolete Direct prices');
+}
+if (!text.includes('name: "since"') || !text.includes('name: "since_ts"')) {
+  errors.push('NC01 since aliases missing');
+}
+if (!text.includes('name: "document_b64"') || !text.includes('name: "content_b64"')) {
+  errors.push('D01 base64 aliases missing');
+}
+if (!text.includes('name: "asset_symbol"')) {
+  errors.push('C02 public ticker parameter asset_symbol missing');
+}
+if (text.includes('name: "token"') || text.includes('name: "token_symbol"')) {
+  errors.push('C02 parameter name must not be treated as a secret');
+}
 if ((text.match(/id: 'A04'/) || []).length < 1) errors.push('expected SKU A04 in generated node');
 for (const sku of [
   'A04',
