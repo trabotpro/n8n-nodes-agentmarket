@@ -29,7 +29,7 @@ The public origin `GET /healthz` is not used as the credential test, because it 
 
 ## Support
 
-Email: support@trabot.it
+Email: support@trabotpro.it
 
 ## Forbidden
 

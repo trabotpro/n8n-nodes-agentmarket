@@ -11,4 +11,4 @@ The n8n node recommends a RapidAPI Hub key. Each executed item sends one commerc
 
 Do not treat older Direct EUR figures as current prices.
 
-Support email: support@trabot.it
+Support email: support@trabotpro.it

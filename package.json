@@ -1,6 +1,6 @@
 {
   "name": "@agentmarket-ai/n8n-nodes-agentmarket",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "description": "AgentMarket n8n Community Node — 24 commercial SKUs. Recommended auth: RapidAPI Hub key. Direct prepaid is not publicly available.",
   "keywords": [
     "n8n-community-node-package",
@@ -18,7 +18,7 @@
   },
   "author": {
     "name": "AgentMarket",
-    "email": "support@trabot.it"
+    "email": "support@trabotpro.it"
   },
   "bugs": {
     "url": "https://relayrace.info/agentmarket/support"

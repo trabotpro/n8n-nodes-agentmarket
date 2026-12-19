@@ -64,7 +64,7 @@ LIVE catalog prices are the x402 USDC amounts published at https://relayrace.inf
 
 - Site: https://relayrace.info/agentmarket
 - RapidAPI: https://rapidapi.com/FabioBersani/api/agentmarket1
-- Email: support@trabot.it
+- Email: support@trabotpro.it
 
 ## Verification status
 
