@@ -1,0 +1,64 @@
+{
+  "name": "@agentmarket-ai/n8n-nodes-agentmarket",
+  "version": "0.2.1",
+  "description": "AgentMarket n8n Community Node \u2014 24 commercial SKUs. Recommended auth: RapidAPI Hub key (Direct am_ deferred).",
+  "keywords": [
+    "n8n-community-node-package",
+    "n8n",
+    "agentmarket",
+    "automation",
+    "rapidapi",
+    "x402"
+  ],
+  "license": "MIT",
+  "homepage": "https://relayrace.info/agentmarket",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/trabotpro/n8n-nodes-agentmarket.git"
+  },
+  "author": {
+    "name": "AgentMarket",
+    "email": "support@relayrace.info"
+  },
+  "bugs": {
+    "url": "https://relayrace.info/agentmarket/support"
+  },
+  "main": "index.js",
+  "scripts": {
+    "generate": "python scripts/generate_node.py",
+    "build": "tsc --project tsconfig.json && node scripts/copy_assets.js",
+    "lint": "node scripts/lint_local.js",
+    "test": "node --test test/catalog.test.js test/cleanBody.test.js",
+    "prepublishOnly": "npm run build && npm run lint && npm test"
+  },
+  "files": [
+    "dist",
+    "catalog.json",
+    "README.md",
+    "LICENSE",
+    "docs",
+    "index.js"
+  ],
+  "n8n": {
+    "n8nNodesApiVersion": 1,
+    "credentials": [
+      "dist/credentials/AgentMarketApi.credentials.js"
+    ],
+    "nodes": [
+      "dist/nodes/AgentMarket/AgentMarket.node.js"
+    ]
+  },
+  "devDependencies": {
+    "n8n-workflow": "^1.82.0",
+    "typescript": "^5.4.0"
+  },
+  "peerDependencies": {
+    "n8n-workflow": "*"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

@@ -1,0 +1,437 @@
+{
+  "version": "1.1.0",
+  "official_base_url": "https://relayrace.info/agentmarket",
+  "auth": {
+    "type": "api_key",
+    "header": "X-API-Key",
+    "prefix": "am_",
+    "channel_header": "X-AgentMarket-Channel",
+    "channel_value": "direct",
+    "idempotency_header": "Idempotency-Key",
+    "whoami_path": "/v1/direct/whoami",
+    "health_path": "/health",
+    "api_key_help_url": "https://relayrace.info/agentmarket/portal/keys"
+  },
+  "skus": [
+    {
+      "id": "A04",
+      "kind": "create",
+      "key": "validate_structured_data",
+      "noun": "Data Validation",
+      "label": "Validate Structured Data",
+      "description": "Check rows of CSV or JSON for missing values, type issues, and basic data-quality problems. Returns a clear report you can use in later Zap steps.",
+      "path": "/v1/data/validate",
+      "direct_eur": "0.005",
+      "required": [],
+      "optional": [
+        {"key": "rows_json", "label": "Rows (JSON array)", "type": "text", "helpText": "JSON array of objects, e.g. [{\"sku\":\"A\",\"price\":1}]. Prefer this for Google Sheets mapped data."},
+        {"key": "csv_text", "label": "CSV text", "type": "text"},
+        {"key": "format", "label": "Format", "choices": ["json", "csv", "xlsx"], "default": "json"}
+      ],
+      "sample": {"ok": true, "sku": "A04", "issues_count": 0, "summary": "No blocking issues"},
+      "outputFields": [
+        {"key": "ok", "label": "OK", "type": "boolean"},
+        {"key": "sku", "label": "SKU"},
+        {"key": "issues_count", "label": "Issues Count", "type": "integer"},
+        {"key": "summary", "label": "Summary"}
+      ]
+    },
+    {
+      "id": "B01",
+      "kind": "create",
+      "key": "audit_ecommerce_catalog",
+      "noun": "Catalog Audit",
+      "label": "Audit E-Commerce Catalog",
+      "description": "Review a product catalog for missing titles, bad prices, broken image hints, and other listing hygiene issues. Useful after Shopify or Sheets exports.",
+      "path": "/v1/b2b/catalog_audit",
+      "direct_eur": "0.020",
+      "required": [{"key": "csv_text", "label": "Catalog CSV text", "type": "text"}],
+      "optional": [{"key": "format", "label": "Format", "default": "csv"}],
+      "sample": {"ok": true, "sku": "B01", "findings_count": 2, "summary": "2 catalog hygiene findings"},
+      "outputFields": [
+        {"key": "ok", "type": "boolean"},
+        {"key": "sku"},
+        {"key": "findings_count", "type": "integer"},
+        {"key": "summary"}
+      ]
+    },
+    {
+      "id": "B02",
+      "kind": "create",
+      "key": "check_website_health",
+      "noun": "Website Health",
+      "label": "Check Website Health (One-Shot)",
+      "description": "Run a single availability/TLS/timing check against a public HTTPS URL. Good for scheduled uptime-style alerts without continuous polling inside AgentMarket.",
+      "path": "/v1/b2b/site_monitor",
+      "direct_eur": "0.006",
+      "required": [{"key": "url", "label": "Website URL", "type": "string"}],
+      "optional": [],
+      "sample": {"ok": true, "sku": "B02", "url": "https://example.com", "http_status": 200, "summary": "Reachable"},
+      "outputFields": [
+        {"key": "ok", "type": "boolean"},
+        {"key": "sku"},
+        {"key": "url"},
+        {"key": "http_status", "type": "integer"},
+        {"key": "summary"}
+      ],
+      "ssrf_note": "AgentMarket must reject private/link-local targets; Zapier passes user URLs through."
+    },
+    {
+      "id": "D01",
+      "kind": "create",
+      "key": "extract_document_tables",
+      "noun": "Document Extraction",
+      "label": "Extract Document Text and Tables",
+      "description": "Extract text and simple tables from pasted document content (or base64). Designed for Drive/email text hand-off — keep payloads under Gateway size limits.",
+      "path": "/v1/documents/extract",
+      "direct_eur": "0.030",
+      "required": [],
+      "optional": [
+        {"key": "text", "label": "Document text", "type": "text"},
+        {"key": "document_b64", "label": "Document (base64)", "type": "text"},
+        {"key": "filename", "label": "Filename"},
+        {"key": "format", "label": "Format", "default": "txt"}
+      ],
+      "sample": {"ok": true, "sku": "D01", "tables_count": 1, "summary": "Extracted 1 table"},
+      "outputFields": [
+        {"key": "ok", "type": "boolean"},
+        {"key": "sku"},
+        {"key": "tables_count", "type": "integer"},
+        {"key": "summary"}
+      ]
+    },
+    {
+      "id": "NL01",
+      "kind": "search",
+      "key": "find_latest_news",
+      "noun": "News Item",
+      "label": "Find Latest News",
+      "description": "Fetch the newest items from the AgentMarket news archive with provenance metadata.",
+      "path": "/v1/news/latest",
+      "direct_eur": "0.006",
+      "required": [],
+      "optional": [{"key": "limit", "label": "Limit", "type": "integer", "default": "5"}],
+      "sample": {"id": "news_example", "title": "Example headline", "source": "SEC", "verification_status": "HEURISTIC"},
+      "outputFields": [
+        {"key": "id"},
+        {"key": "title"},
+        {"key": "source"},
+        {"key": "verification_status"}
+      ]
+    },
+    {
+      "id": "NS01",
+      "kind": "search",
+      "key": "find_news_by_query",
+      "noun": "News Item",
+      "label": "Find News by Search Query",
+      "description": "Search the AgentMarket news archive by keyword. Returns matching items for downstream filtering.",
+      "path": "/v1/news/search",
+      "direct_eur": "0.006",
+      "required": [{"key": "q", "label": "Query", "type": "string"}],
+      "optional": [
+        {"key": "limit", "type": "integer", "default": "5"},
+        {"key": "topic", "label": "Topic filter"},
+        {"key": "source", "label": "Source filter"}
+      ],
+      "sample": {"id": "news_example", "title": "Markets update", "source": "Example", "query": "markets"},
+      "outputFields": [{"key": "id"}, {"key": "title"}, {"key": "source"}, {"key": "query"}]
+    },
+    {
+      "id": "NT01",
+      "kind": "search",
+      "key": "find_news_by_topic",
+      "noun": "News Item",
+      "label": "Find News by Topic",
+      "description": "List archive items for a topic slug such as blockchain_crypto.",
+      "path": "/v1/news/by_topic",
+      "direct_eur": "0.006",
+      "required": [{"key": "topic", "label": "Topic", "type": "string"}],
+      "optional": [{"key": "limit", "type": "integer", "default": "5"}],
+      "sample": {"id": "news_example", "title": "Topic example", "topic": "blockchain_crypto"},
+      "outputFields": [{"key": "id"}, {"key": "title"}, {"key": "topic"}]
+    },
+    {
+      "id": "NR01",
+      "kind": "search",
+      "key": "find_news_by_source",
+      "noun": "News Item",
+      "label": "Find News by Source",
+      "description": "List archive items from a named source (for example SEC).",
+      "path": "/v1/news/by_source",
+      "direct_eur": "0.006",
+      "required": [{"key": "source", "label": "Source", "type": "string"}],
+      "optional": [{"key": "limit", "type": "integer", "default": "5"}],
+      "sample": {"id": "news_example", "title": "Source example", "source": "SEC"},
+      "outputFields": [{"key": "id"}, {"key": "title"}, {"key": "source"}]
+    },
+    {
+      "id": "NM01",
+      "kind": "create",
+      "key": "summarize_news",
+      "noun": "News Summary",
+      "label": "Summarize News Item",
+      "description": "Produce a heuristic summary that separates facts_from_source from inferences. Not a legal or investment opinion.",
+      "path": "/v1/news/summary",
+      "direct_eur": "0.008",
+      "required": [],
+      "optional": [
+        {"key": "title", "label": "Title"},
+        {"key": "text", "label": "Text", "type": "text"},
+        {"key": "news_ref", "label": "News Reference", "helpText": "Optional archive news reference string (not a live dropdown — paste a known reference to avoid paid lookup calls)."}
+      ],
+      "sample": {"ok": true, "sku": "NM01", "summary": "Example summary", "facts_from_source": []},
+      "outputFields": [{"key": "ok", "type": "boolean"}, {"key": "sku"}, {"key": "summary"}]
+    },
+    {
+      "id": "NV01",
+      "kind": "create",
+      "key": "verify_news_claim",
+      "noun": "News Verification",
+      "label": "Verify News Claim",
+      "description": "Heuristically check a claim against provided text or archive context. Never upgrades HEURISTIC to CERTAIN.",
+      "path": "/v1/news/verify",
+      "direct_eur": "0.006",
+      "required": [{"key": "claim", "label": "Claim", "type": "text"}],
+      "optional": [{"key": "text", "type": "text"}, {"key": "news_ref", "label": "News Reference", "helpText": "Optional archive news reference string. No dynamic lookup (avoids unexpected paid calls)."}],
+      "sample": {"ok": true, "sku": "NV01", "verification_status": "HEURISTIC", "summary": "Insufficient certainty"},
+      "outputFields": [{"key": "ok", "type": "boolean"}, {"key": "sku"}, {"key": "verification_status"}, {"key": "summary"}]
+    },
+    {
+      "id": "NC01",
+      "kind": "search",
+      "key": "find_news_changes",
+      "noun": "News Change",
+      "label": "Find News Changes Since Timestamp",
+      "description": "Return archive deltas since a Unix timestamp. Does not invent changes.",
+      "path": "/v1/news/changes",
+      "direct_eur": "0.006",
+      "required": [],
+      "optional": [
+        {"key": "since_ts", "label": "Since (Unix seconds)", "type": "integer", "default": "0"},
+        {"key": "limit", "type": "integer", "default": "10"}
+      ],
+      "sample": {"id": "chg_example", "change_type": "added", "news_id": "news_example"},
+      "outputFields": [{"key": "id"}, {"key": "change_type"}, {"key": "news_id"}]
+    },
+    {
+      "id": "C01",
+      "kind": "create",
+      "key": "get_crypto_indicative_price",
+      "noun": "Crypto Price",
+      "label": "Get On-Chain Indicative Price",
+      "description": "Fetch an indicative spot price for a pair such as ETH-USD. Not trading advice.",
+      "path": "/v1/crypto/price",
+      "direct_eur": "0.003",
+      "required": [{"key": "pair", "label": "Pair", "default": "ETH-USD"}],
+      "optional": [{"key": "symbol", "label": "Symbol"}],
+      "sample": {"ok": true, "sku": "C01", "pair": "ETH-USD", "price": "0", "summary": "Indicative quote"},
+      "outputFields": [{"key": "ok", "type": "boolean"}, {"key": "sku"}, {"key": "pair"}, {"key": "price"}, {"key": "summary"}],
+      "publication_risk": "crypto_read_only_ok_private; public_review_may_restrict_financial_adjacent"
+    },
+    {
+      "id": "C02",
+      "kind": "create",
+      "key": "get_public_address_balance",
+      "noun": "Address Balance",
+      "label": "Get Public Address Balance",
+      "description": "Read a public chain balance for an address (native or token). Read-only; no transfers.",
+      "path": "/v1/crypto/balance",
+      "direct_eur": "0.004",
+      "required": [{"key": "address", "label": "Address"}],
+      "optional": [
+        {"key": "token", "label": "Token", "default": "native"},
+        {"key": "chain", "label": "Chain", "default": "base"}
+      ],
+      "sample": {"ok": true, "sku": "C02", "address": "0x0000000000000000000000000000000000000000", "balance": "0"},
+      "outputFields": [{"key": "ok", "type": "boolean"}, {"key": "sku"}, {"key": "address"}, {"key": "balance"}],
+      "publication_risk": "crypto_read_only_ok_private; public_review_may_restrict_financial_adjacent"
+    },
+    {
+      "id": "C03",
+      "kind": "create",
+      "key": "verify_onchain_transaction",
+      "noun": "Transaction",
+      "label": "Verify On-Chain Transaction",
+      "description": "Look up a transaction hash and report receipt/status. Verification only — does not send funds.",
+      "path": "/v1/crypto/tx",
+      "direct_eur": "0.008",
+      "required": [{"key": "tx_hash", "label": "Transaction hash"}],
+      "optional": [{"key": "chain", "default": "base"}],
+      "sample": {"ok": true, "sku": "C03", "tx_hash": "0xabc", "status": "unknown"},
+      "outputFields": [{"key": "ok", "type": "boolean"}, {"key": "sku"}, {"key": "tx_hash"}, {"key": "status"}],
+      "publication_risk": "crypto_read_only_ok_private; public_review_may_restrict_financial_adjacent"
+    },
+    {
+      "id": "C04",
+      "kind": "create",
+      "key": "get_network_gas_snapshot",
+      "noun": "Gas Snapshot",
+      "label": "Get Network Gas Snapshot",
+      "description": "Return a current gas/base-fee style snapshot for a supported chain. Indicative only.",
+      "path": "/v1/crypto/gas",
+      "direct_eur": "0.003",
+      "required": [],
+      "optional": [{"key": "chain", "default": "base"}],
+      "sample": {"ok": true, "sku": "C04", "chain": "base", "summary": "Gas snapshot"},
+      "outputFields": [{"key": "ok", "type": "boolean"}, {"key": "sku"}, {"key": "chain"}, {"key": "summary"}],
+      "publication_risk": "crypto_read_only_ok_private; public_review_may_restrict_financial_adjacent"
+    },
+    {
+      "id": "C05",
+      "kind": "create",
+      "key": "validate_blockchain_address",
+      "noun": "Address Validation",
+      "label": "Validate Blockchain Address",
+      "description": "Validate address format/checksum for a supported chain. Does not prove ownership or send funds.",
+      "path": "/v1/crypto/address_validate",
+      "direct_eur": "0.003",
+      "x402_usdc": "0.003",
+      "required": [{"key": "address", "label": "Address"}],
+      "optional": [{"key": "chain", "default": "base"}],
+      "sample": {"ok": true, "sku": "C05", "valid": true, "summary": "Address format OK"},
+      "outputFields": [{"key": "ok", "type": "boolean"}, {"key": "sku"}, {"key": "valid", "type": "boolean"}, {"key": "summary"}],
+      "publication_risk": "crypto_read_only_ok_private; public_review_may_restrict_financial_adjacent"
+    },
+    {
+      "id": "C06",
+      "kind": "create",
+      "key": "get_blockchain_network_intelligence",
+      "noun": "Network Intelligence",
+      "label": "Get Blockchain Network Intelligence",
+      "description": "Return indicative network metadata for a supported chain identifier. Not trading advice.",
+      "path": "/v1/crypto/network",
+      "direct_eur": "0.003",
+      "x402_usdc": "0.003",
+      "required": [],
+      "optional": [{"key": "network", "default": "eip155:8453"}],
+      "sample": {"ok": true, "sku": "C06", "network": "eip155:8453", "summary": "Network snapshot"},
+      "outputFields": [{"key": "ok", "type": "boolean"}, {"key": "sku"}, {"key": "network"}, {"key": "summary"}],
+      "publication_risk": "crypto_read_only_ok_private; public_review_may_restrict_financial_adjacent"
+    },
+    {
+      "id": "C07",
+      "kind": "create",
+      "key": "get_payment_quote_intelligence",
+      "noun": "Payment Quote",
+      "label": "Get Payment Quote Intelligence",
+      "description": "Inspect indicative payment-quote fields for an amount/asset/network/payTo tuple. Does not execute payment.",
+      "path": "/v1/payments/quote_intel",
+      "direct_eur": "0.005",
+      "x402_usdc": "0.004",
+      "required": [],
+      "optional": [
+        {"key": "amount", "default": "0.002"},
+        {"key": "asset", "label": "Asset address"},
+        {"key": "network", "default": "eip155:8453"},
+        {"key": "payTo", "label": "Pay-to address"}
+      ],
+      "sample": {"ok": true, "sku": "C07", "summary": "Quote fields inspected"},
+      "outputFields": [{"key": "ok", "type": "boolean"}, {"key": "sku"}, {"key": "summary"}],
+      "publication_risk": "payments_adjacent_private_ok; public_directory_section_1_4_risk"
+    },
+    {
+      "id": "C08",
+      "kind": "create",
+      "key": "compute_content_integrity_digest",
+      "noun": "Content Digest",
+      "label": "Compute Content Integrity Digest",
+      "description": "Compute a content integrity digest for supplied text. Not a timestamping or legal evidence service.",
+      "path": "/v1/crypto/hash",
+      "direct_eur": "0.003",
+      "x402_usdc": "0.002",
+      "required": [{"key": "text", "label": "Text", "type": "text"}],
+      "optional": [],
+      "sample": {"ok": true, "sku": "C08", "digest": "sha256:…", "summary": "Digest computed"},
+      "outputFields": [{"key": "ok", "type": "boolean"}, {"key": "sku"}, {"key": "digest"}, {"key": "summary"}]
+    },
+    {
+      "id": "P01",
+      "kind": "create",
+      "key": "inspect_x402_challenge",
+      "noun": "x402 Challenge",
+      "label": "Inspect X402 Challenge",
+      "description": "Structurally inspect an x402 payment challenge JSON. Does not pay or settle.",
+      "path": "/v1/payments/x402_inspect",
+      "direct_eur": "0.008",
+      "required": [],
+      "optional": [
+        {"key": "challenge_json", "label": "Challenge JSON", "type": "text", "helpText": "Paste the challenge object as JSON text."}
+      ],
+      "sample": {"ok": true, "sku": "P01", "summary": "Challenge inspected"},
+      "outputFields": [{"key": "ok", "type": "boolean"}, {"key": "sku"}, {"key": "summary"}],
+      "publication_risk": "payments_adjacent_private_ok; public_directory_section_1_4_risk"
+    },
+    {
+      "id": "P02",
+      "kind": "create",
+      "key": "verify_usdc_transfer",
+      "noun": "USDC Transfer",
+      "label": "Verify USDC Transfer (Base)",
+      "description": "Verify whether a Base USDC transfer matches an expected pay-to address. Read-only verification — does not move funds.",
+      "path": "/v1/payments/usdc_transfer_verify",
+      "direct_eur": "0.012",
+      "required": [
+        {"key": "tx_hash", "label": "Transaction hash"},
+        {"key": "pay_to", "label": "Expected pay-to address"}
+      ],
+      "optional": [],
+      "sample": {"ok": true, "sku": "P02", "matched": false, "summary": "No matching transfer"},
+      "outputFields": [{"key": "ok", "type": "boolean"}, {"key": "sku"}, {"key": "matched", "type": "boolean"}, {"key": "summary"}],
+      "publication_risk": "payments_adjacent_private_ok; public_directory_section_1_4_risk"
+    },
+    {
+      "id": "W01",
+      "kind": "create",
+      "key": "get_us_weather_current",
+      "noun": "Weather",
+      "label": "Get US Weather Current (NWS)",
+      "description": "Fetch current/hourly weather for US coordinates via NWS-backed AgentMarket service. Not emergency advice.",
+      "path": "/v1/weather/current",
+      "direct_eur": "0.003",
+      "required": [
+        {"key": "lat", "label": "Latitude", "type": "number"},
+        {"key": "lon", "label": "Longitude", "type": "number"}
+      ],
+      "optional": [],
+      "sample": {"ok": true, "sku": "W01", "summary": "Current weather snapshot"},
+      "outputFields": [{"key": "ok", "type": "boolean"}, {"key": "sku"}, {"key": "summary"}]
+    },
+    {
+      "id": "W02",
+      "kind": "create",
+      "key": "get_us_weather_forecast",
+      "noun": "Weather Forecast",
+      "label": "Get US Weather Forecast (NWS)",
+      "description": "Fetch a US forecast for coordinates. Not emergency advice.",
+      "path": "/v1/weather/forecast",
+      "direct_eur": "0.004",
+      "required": [
+        {"key": "lat", "label": "Latitude", "type": "number"},
+        {"key": "lon", "label": "Longitude", "type": "number"}
+      ],
+      "optional": [],
+      "sample": {"ok": true, "sku": "W02", "summary": "Forecast snapshot"},
+      "outputFields": [{"key": "ok", "type": "boolean"}, {"key": "sku"}, {"key": "summary"}]
+    },
+    {
+      "id": "G01",
+      "kind": "create",
+      "key": "calculate_great_circle_distance",
+      "noun": "Distance",
+      "label": "Calculate Great-Circle Distance",
+      "description": "Compute great-circle distance between two latitude/longitude points in kilometers.",
+      "path": "/v1/geo/distance",
+      "direct_eur": "0.003",
+      "required": [
+        {"key": "lat1", "type": "number", "label": "Latitude 1"},
+        {"key": "lon1", "type": "number", "label": "Longitude 1"},
+        {"key": "lat2", "type": "number", "label": "Latitude 2"},
+        {"key": "lon2", "type": "number", "label": "Longitude 2"}
+      ],
+      "optional": [],
+      "sample": {"ok": true, "sku": "G01", "distance_km": 1.23, "summary": "Distance computed"},
+      "outputFields": [{"key": "ok", "type": "boolean"}, {"key": "sku"}, {"key": "distance_km", "type": "number"}, {"key": "summary"}]
+    }
+  ]
+}

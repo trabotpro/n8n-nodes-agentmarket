@@ -1,0 +1,42 @@
+# Publishes this n8n community node to npm on a version tag.
+# n8n verification requires GitHub Actions plus npm provenance.
+# Trusted Publishing uses GitHub OIDC. Do not set registry-url on setup-node.
+# Provenance is automatic for trusted publishing on GitHub Actions.
+# If NPM_TOKEN is set, the workflow uses that token instead.
+
+name: Publish
+
+on:
+  push:
+    tags:
+      - "*.*.*"
+
+jobs:
+  publish:
+    name: Publish to npm
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Use npm 11 for trusted publishing
+        run: npm install -g npm@11
+      - run: npm ci
+      - run: npm run build
+      - run: npm run lint
+      - run: npm test
+      - name: Publish
+        run: |
+          if [ -n "$NPM_TOKEN" ]; then
+            npm config set //registry.npmjs.org/:_authToken "$NPM_TOKEN"
+            npm publish --provenance --access public
+          else
+            npm publish --access public
+          fi
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
