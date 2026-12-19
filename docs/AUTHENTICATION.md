@@ -27,6 +27,10 @@ The test does not call a paid operation.
 
 The public origin `GET /healthz` is not used as the credential test, because it returns HTTP 200 without a key.
 
+## Support
+
+Email: support@trabot.it
+
 ## Forbidden
 
 - Proxy Secret

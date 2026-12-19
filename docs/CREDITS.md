@@ -10,3 +10,5 @@ Current public commercial paths:
 The n8n node recommends a RapidAPI Hub key. Each executed item sends one commercial request and an `Idempotency-Key`.
 
 Do not treat older Direct EUR figures as current prices.
+
+Support email: support@trabot.it
