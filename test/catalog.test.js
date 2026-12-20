@@ -38,6 +38,8 @@ describe('n8n AgentMarket catalog wiring', () => {
     assert.match(credJs, /rapidapi/i);
     assert.match(credJs, /apiKey/);
     assert.doesNotMatch(credJs, /name: 'baseUrl'/);
+    assert.match(credJs, /name: 'testBaseUrl'/);
+    assert.match(credJs, /disableFollowRedirect/);
   });
 
   it('credential test does not use public origin healthz', () => {

@@ -15,6 +15,11 @@ describe('credential contract', () => {
     assert.equal(cred.properties.find((p) => p.name === 'authMode').default, 'rapidapi');
     assert.match(cred.test.request.url, /whoami/);
     assert.match(cred.test.request.url, /healthz/);
+    assert.match(cred.test.request.url, /\/health/);
+    assert.match(cred.test.request.baseURL, /authMode === "direct"/);
+    assert.match(cred.test.request.baseURL, /127/);
+    assert.equal(cred.test.request.disableFollowRedirect, true);
+    assert.equal(cred.test.rules[0].properties.value, false);
     assert.doesNotMatch(JSON.stringify(cred.test), /\/v1\/data\/validate/);
     assert.equal(cred.authenticate.type, 'generic');
     assert.match(cred.authenticate.properties.headers['X-RapidAPI-Key'], /apiKey/);

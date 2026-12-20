@@ -35,6 +35,9 @@ The credential test calls a free endpoint and requires the key to be accepted:
 
 - RapidAPI: `GET https://agentmarket1.p.rapidapi.com/healthz`
 - Direct: `GET https://relayrace.info/agentmarket/v1/direct/whoami`
+- Direct with Local TEST Base URL: `GET /health` on loopback only
+
+Local TEST Base URL accepts only `http://127.0.0.1:<port>` or `http://localhost:<port>` with port 1024-65535, and only in Direct mode. RapidAPI mode does not send the Hub key to that URL. Redirects are not followed.
 
 A missing or invalid key fails the test. The public origin `GET /healthz` is not used, because it succeeds without a key. The test does not call a paid SKU.
 

@@ -12,6 +12,26 @@ export const OFFICIAL_BASE_URL = 'https://relayrace.info/agentmarket';
 export const RAPIDAPI_BASE_URL = 'https://agentmarket1.p.rapidapi.com';
 export const RAPIDAPI_HOST = 'agentmarket1.p.rapidapi.com';
 
+const LOOPBACK_TEST = /^http:\/\/(127\.0\.0\.1|localhost):([0-9]{4,5})$/;
+
+export function resolveBaseUrl(raw: unknown): string {
+	const value = String(raw || '')
+		.trim()
+		.replace(/\/+$/, '');
+	if (!value) return '';
+	const match = LOOPBACK_TEST.exec(value);
+	if (!match) {
+		throw new Error(
+			'TEST base URL must be http://127.0.0.1:<port> or http://localhost:<port>. Other hosts are rejected.',
+		);
+	}
+	const port = Number(match[2]);
+	if (port < 1024 || port > 65535) {
+		throw new Error('TEST base URL port is outside the allowed range.');
+	}
+	return value;
+}
+
 export type SkuSpec = {
 	id: string;
 	path: string;
@@ -147,19 +167,46 @@ export async function agentMarketApiRequest(
 		);
 	}
 
+	let testBase = '';
+	try {
+		testBase = resolveBaseUrl(creds.testBaseUrl);
+	} catch (error) {
+		throw new NodeOperationError(
+			this.getNode(),
+			error instanceof Error ? error.message : String(error),
+			{ itemIndex },
+		);
+	}
+	if (testBase && useRapid) {
+		throw new NodeOperationError(
+			this.getNode(),
+			'Local TEST base URL is allowed only in Direct mode. RapidAPI keys are not sent to loopback.',
+			{ itemIndex },
+		);
+	}
+
+	const baseUrl = testBase || (useRapid ? RAPIDAPI_BASE_URL : OFFICIAL_BASE_URL);
 	const options: IHttpRequestOptions = {
 		method: (sku.method || 'POST') as IHttpRequestMethods,
-		url: `${useRapid ? RAPIDAPI_BASE_URL : OFFICIAL_BASE_URL}${sku.path}`,
+		url: `${baseUrl}${sku.path}`,
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
 			'X-AgentMarket-Client': 'n8n',
 			'Idempotency-Key': buildIdempotencyKey.call(this, sku.id, itemIndex),
-			'User-Agent': 'AgentMarket-n8n/1.2.0',
+			'User-Agent': 'AgentMarket-n8n/0.2.5',
 		},
 		body,
 		json: true,
+		disableFollowRedirect: true,
 	};
+	if (testBase) {
+		options.headers = {
+			...options.headers,
+			'X-AgentMarket-Channel': 'direct',
+			'X-AgentMarket-Env': 'test',
+		};
+	}
 
 	try {
 		const response = await this.helpers.httpRequestWithAuthentication.call(

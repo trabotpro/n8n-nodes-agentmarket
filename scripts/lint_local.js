@@ -47,6 +47,14 @@ if (text.includes('name: "token"') || text.includes('name: "token_symbol"')) {
   errors.push('C02 parameter name must not be treated as a secret');
 }
 if ((text.match(/id: 'A04'/) || []).length < 1) errors.push('expected SKU A04 in generated node');
+if (!text.includes('usableAsTool: true')) errors.push('usableAsTool missing');
+const generic = fs.readFileSync(path.join(root, 'nodes/AgentMarket/GenericFunctions.ts'), 'utf8');
+if (!generic.includes('disableFollowRedirect: true')) errors.push('redirect follow is not disabled');
+if (!generic.includes('resolveBaseUrl')) errors.push('loopback TEST resolver missing');
+const cred = fs.readFileSync(path.join(root, 'credentials/AgentMarketApi.credentials.ts'), 'utf8');
+if (!cred.includes('testBaseUrl')) errors.push('TEST base URL credential field missing');
+if (!cred.includes('disableFollowRedirect: true')) errors.push('credential test follows redirects');
+if (!cred.includes('authMode === "direct"')) errors.push('credential TEST URL is not limited to Direct mode');
 for (const sku of [
   'A04',
   'B01',

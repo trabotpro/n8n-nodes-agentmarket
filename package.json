@@ -1,6 +1,6 @@
 {
   "name": "@agentmarket-ai/n8n-nodes-agentmarket",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "description": "AgentMarket n8n Community Node — 24 commercial SKUs. Recommended auth: RapidAPI Hub key. Direct prepaid is not publicly available.",
   "keywords": [
     "n8n-community-node-package",
@@ -29,13 +29,14 @@
     "build": "tsc --project tsconfig.json && node scripts/copy_assets.js",
     "lint": "n8n-node lint",
     "lint:local": "node scripts/lint_local.js",
-    "test": "node --test test/catalog.test.js test/cleanBody.test.js test/operations.test.js test/credentials.test.js test/secrets.test.js",
+    "test": "node --test test/catalog.test.js test/cleanBody.test.js test/operations.test.js test/credentials.test.js test/secrets.test.js test/loopback.test.js",
     "prepublishOnly": "npm run build && npm run lint && npm run lint:local && npm test"
   },
   "files": [
     "dist",
     "catalog.json",
     "README.md",
+    "CHANGELOG.md",
     "LICENSE",
     "docs",
     "index.js"

@@ -8,6 +8,9 @@ import type {
 
 const OFFICIAL_BASE_URL = 'https://relayrace.info/agentmarket';
 const RAPIDAPI_BASE_URL = 'https://agentmarket1.p.rapidapi.com';
+/** Loopback TEST only. Ports 1024-65535. Direct mode only. */
+const LOOPBACK_TEST_EXPR =
+	'/^http:\\/\\/(127\\.0\\.0\\.1|localhost):(102[4-9]|10[3-9][0-9]|1[1-9][0-9]{2}|[2-9][0-9]{3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])$/.test($credentials.testBaseUrl || "")';
 
 /**
  * Dual-rail credentials:
@@ -34,6 +37,15 @@ export class AgentMarketApi implements ICredentialType {
 			default: 'rapidapi',
 			description:
 				'RapidAPI bills the subscriber on Hub. Direct prepaid is not publicly available.',
+		},
+		{
+			displayName: 'Local TEST Base URL',
+			name: 'testBaseUrl',
+			type: 'string',
+			default: '',
+			required: false,
+			description:
+				'Leave empty for the official host. Direct mode only: http://127.0.0.1:<port> or http://localhost:<port>, port 1024-65535. Any other host is rejected. RapidAPI mode never sends the Hub key to this URL.',
 		},
 		{
 			displayName: 'API Key',
@@ -65,20 +77,26 @@ export class AgentMarketApi implements ICredentialType {
 	test: ICredentialTestRequest = {
 		request: {
 			baseURL:
-				'={{$credentials.authMode === "direct" ? "' +
+				'={{$credentials.authMode === "direct" && ' +
+				LOOPBACK_TEST_EXPR +
+				' ? $credentials.testBaseUrl : ($credentials.authMode === "direct" ? "' +
 				OFFICIAL_BASE_URL +
 				'" : "' +
 				RAPIDAPI_BASE_URL +
-				'"}}',
-			url: '={{$credentials.authMode === "direct" ? "/v1/direct/whoami" : "/healthz"}}',
+				'")}}',
+			url:
+				'={{$credentials.authMode === "direct" && ' +
+				LOOPBACK_TEST_EXPR +
+				' ? "/health" : ($credentials.authMode === "direct" ? "/v1/direct/whoami" : "/healthz")}}',
 			method: 'GET',
+			disableFollowRedirect: true,
 		},
 		rules: [
 			{
 				type: 'responseSuccessBody',
 				properties: {
 					key: 'ok',
-					value: true,
+					value: false,
 					message: 'Credential rejected or free health check did not return ok',
 				},
 			},
